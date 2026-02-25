@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenLayer Quiz</title>
+<style>
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  margin:0; padding:0;
+  display:flex; justify-content:center; align-items:center; flex-direction:column;
+  background: linear-gradient(135deg,#1f1f3f,#3a3a6a);
+  color:#fff;
+}
+#quizContainer { 
+  width: 90%; max-width:600px; text-align:center; 
+  background: #2a2a5a; padding: 30px 20px; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.6);
+}
+#mascot { width: 120px; margin-bottom: 25px; }
+h2 { font-weight: bold; font-size:2em; margin-bottom:20px; color:#00ffcc; text-shadow: 1px 1px 4px #000; }
+button { cursor:pointer; border:none; border-radius:10px; transition:0.2s; font-weight:bold; }
+button:hover { opacity:0.9; }
+.option {
+  display:block; 
+  margin: 18px auto; 
+  font-weight:bold; font-size:1.05em;
+  border:2px solid #fff; border-radius:12px; 
+  padding:12px 0; width:55%; max-width:220px; 
+  text-align:center; background: #44478a; 
+  color: #fff;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+}
+.option:hover { transform: scale(1.03); box-shadow: 0 6px 12px rgba(0,0,0,0.6); }
+#progressBar { width: 100%; background:#222; border-radius:5px; margin:15px 0; height:18px; }
+#progress { height: 100%; width:0%; background:#00ffcc; border-radius:5px; transition:0.3s; }
+#timer { font-weight:bold; margin:10px 0; font-size:1.3em; color:#ffff66; text-shadow:1px 1px 3px #000; }
+.correct { animation: glow 1s; border-color: #00ffcc; background:#00ff66; color:#000; box-shadow: 0 0 15px #00ff66; }
+.wrong { animation: redflash 0.5s; background:#ff3333; color:#fff; transform: translateX(0); box-shadow: 0 0 15px #ff3333; }
+@keyframes glow { 0% { box-shadow:0 0 5px #00ff66; } 50%{ box-shadow:0 0 25px #00ff66; } 100%{ box-shadow:0 0 5px #00ff66; } }
+@keyframes redflash { 0% { background:#ff3333; transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-5px); } 100% { background:#44478a; transform: translateX(0); } }
+#startBtn { font-size:18px; padding:15px 30px; margin-top:20px; background:#00ffcc; color:#000; box-shadow:0 4px 8px rgba(0,0,0,0.5);}
+#difficulty { margin-bottom:20px; }
+</style>
+</head>
+<body>
+
+<img src="mascot.png" alt="GenLayer Mascot" id="mascot">
+<div id="quizContainer">
+<h2>Welcome to GenLayer Quiz</h2>
+<div id="difficulty">
+<button class="difficultyBtn" data-level="beginner">Beginner</button>
+<button class="difficultyBtn" data-level="advanced">Advanced</button>
+</div>
+<div id="progressBar"><div id="progress"></div></div>
+<div id="timer">Time: 10s</div>
+<div id="question"></div>
+<div id="options"></div>
+<button id="startBtn" style="display:none;">Restart Quiz</button>
+</div>
+
+<audio id="bgMusic" loop>
+  <source src="bgmusic.mp3" type="audio/mpeg">
+</audio>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+// Core variables
+const startBtn = document.getElementById('startBtn');
+const questionEl = document.getElementById('question');
+const optionsEl = document.getElementById('options');
+const progress = document.getElementById('progress');
+const timerEl = document.getElementById('timer');
+const bgMusic = document.getElementById('bgMusic');
+const diffBtns = document.querySelectorAll('.difficultyBtn');
+let currentQuestion = 0, score = 0, timer, timeLeft = 10, quizDataSelected = [];
+
+// Beginner questions
+const beginnerQuestions = [
+  { q:"What is GenLayer's main focus?", a:["Trustless decision-making","Gaming","Social media","Music"], correct:0 },
+  { q:"Which infrastructure powers GenLayer?", a:["ZKSync Atlas","Solana","Bitcoin","Polkadot"], correct:0 },
+  { q:"What type of contracts does GenLayer build?", a:["Intelligent Contracts","Normal Smart Contracts","NFTs","ERC20 Tokens"], correct:0 },
+  { q:"Why is Ethereum EVM equivalence important?", a:["Existing tooling works","Nothing special","It slows execution","It’s free"], correct:0 },
+  { q:"What does Asimov Phase 5 represent?", a:["Infrastructure upgrade","Token airdrop","NFT drop","Game launch"], correct:0 },
+  { q:"Why use Zero-Knowledge proofs?", a:["Security & scalability","Slower speeds","More cost","Random"], correct:0 },
+  { q:"What is the goal of Intelligent Contracts?", a:["Reasoning and executing","Just storing data","Sending emails","Minting NFTs"], correct:0 },
+  { q:"Which layer comes before Bradbury?", a:["Asimov","Newton","Tesla","Einstein"], correct:0 },
+  { q:"How does GenLayer reduce friction for developers?", a:["EVM equivalence","Nothing special","Random","Music"], correct:0 },
+  { q:"What is ZKSync Atlas designed for?", a:["Faster execution & low cost","Gaming","Music","Social media"], correct:0 }
+];
+
+// Advanced questions
+const advancedQuestions = [
+  { q:"What is finality in blockchain?", a:["Confirmed transactions","Pending transactions","Errors","None"], correct:0 },
+  { q:"Which programming language is used for GenLayer contracts?", a:["Solidity","Python","Java","C++"], correct:0 },
+  { q:"What ensures efficient AI-assisted reasoning?", a:["High-performance infrastructure","Manual labor","Slow servers","Random"], correct:0 },
+  { q:"What is the significance of Intelligent Contracts?", a:["Trustless decision-making","Entertainment","Music","Games"], correct:0 },
+  { q:"What is the main purpose of Asimov Phase 5?", a:["Infrastructure alignment","Token distribution","Game release","NFT drop"], correct:0 },
+  { q:"What is an Intelligent Contract capable of?", a:["Interpret and reason","Just store data","Send emails","Mint NFTs"], correct:0 },
+  { q:"Which network compatibility does GenLayer maintain?", a:["Ethereum EVM","Solana","Bitcoin","Polkadot"], correct:0 },
+  { q:"Why anchor to ZK infrastructure?", a:["Security without sacrificing scalability","Slower speed","Higher cost","Random"], correct:0 },
+  { q:"What is the significance of EVM equivalence?", a:["Ease of adoption for developers","Nothing special","Random","Slower"], correct:0 },
+  { q:"What is the purpose of Intelligent Contracts?", a:["Decision-making in consensus","Just storing data","Mint NFTs","Send emails"], correct:0 }
+];
+
+// Shuffle array
+function shuffle(array){for(let i=array.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[array[i],array[j]]=[array[j],array[i]];}return array;}
+
+// Difficulty selection
+diffBtns.forEach(btn=>{btn.addEventListener('click', ()=>{quizDataSelected = btn.dataset.level==='beginner'? beginnerQuestions : advancedQuestions; startQuiz();});});
+
+function startQuiz(){score=0; currentQuestion=0; document.getElementById('difficulty').style.display='none'; startBtn.style.display='none'; bgMusic.play(); showQuestion();}
+function showQuestion(){
+  if(currentQuestion>=quizDataSelected.length){endQuiz(); return;}
+  timeLeft=10;
+  timerEl.textContent=`Time: ${timeLeft}s`;
+  questionEl.style.fontSize="1.8em";
+  questionEl.textContent=quizDataSelected[currentQuestion].q;
+  let answers=shuffle(quizDataSelected[currentQuestion].a.map((a,i)=>({text:a,index:i})));
+  optionsEl.innerHTML='';
+  answers.forEach(ans=>{
+    const btn=document.createElement('button'); btn.textContent=ans.text; btn.className='option';
+    btn.onclick=()=>{
+      clearInterval(timer);
+      if(ans.index===quizDataSelected[currentQuestion].correct){btn.classList.add('correct'); score++; confetti({particleCount:100,spread:70,origin:{y:0.6}});}
+      else {btn.classList.add('wrong');}
+      setTimeout(()=>{currentQuestion++; updateProgress(); showQuestion();},800);
+    };
+    optionsEl.appendChild(btn);
+  });
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    timeLeft--; timerEl.textContent=`Time: ${timeLeft}s`;
+    if(timeLeft<=0){clearInterval(timer); currentQuestion++; updateProgress(); showQuestion();}
+  },1000);
+  updateProgress();
+}
+function updateProgress(){progress.style.width=`${(currentQuestion/quizDataSelected.length)*100}%`;}
+function endQuiz(){
+  questionEl.textContent=`Quiz Completed! Score: ${score}/${quizDataSelected.length}`;
+  optionsEl.innerHTML=''; startBtn.textContent='Restart Quiz'; startBtn.style.display='inline-block'; document.getElementById('difficulty').style.display='block'; bgMusic.pause(); bgMusic.currentTime=0;
+}
+startBtn.addEventListener('click',()=>{document.getElementById('difficulty').style.display='block'; optionsEl.innerHTML=''; questionEl.textContent=''; progress.style.width='0%';});
+</script>
+</body>
+</html>
